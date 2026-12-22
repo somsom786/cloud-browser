@@ -1,0 +1,131 @@
+# Copyright 2026 The Cloud Authors
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+assert(!is_android)
+
+# Declarations of the functions called from hooks in existing Chromium files.
+# Kept free of heavy includes and deps.
+source_set("headers") {
+  sources = [ "cloud_hooks.h" ]
+}
+
+source_set("features") {
+  sources = [
+    "cloud_features.cc",
+    "cloud_features.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [ "//chrome/browser/ui/browser_window" ]
+}
+
+source_set("geometry") {
+  sources = [
+    "cloud_geometry.cc",
+    "cloud_geometry.h",
+  ]
+  public_deps = [
+    "//base",
+    "//ui/gfx/geometry",
+  ]
+}
+
+source_set("ca") {
+  sources = [
+    "cloud_ca.cc",
+    "cloud_ca.h",
+    "cloud_terminals.cc",
+    "cloud_terminals.h",
+    "cloud_token.cc",
+    "cloud_token.h",
+  ]
+  deps = [
+    "//base",
+    "//url",
+  ]
+}
+
+source_set("impl") {
+  sources = [
+    "cloud_chrome_page_handler.cc",
+    "cloud_chrome_page_handler.h",
+    "cloud_chrome_ui.cc",
+    "cloud_chrome_ui.h",
+    "cloud_dexscreener.cc",
+    "cloud_dexscreener.h",
+    "cloud_newtab_ui.cc",
+    "cloud_newtab_ui.h",
+    "cloud_pane_controller.cc",
+    "cloud_page_scanner.cc",
+    "cloud_page_scanner.h",
+    "cloud_pane_controller.h",
+    "cloud_prefs.cc",
+    "cloud_prefs.h",
+    "cloud_radar.cc",
+    "cloud_radar.h",
+    "cloud_radar_tabs.cc",
+    "cloud_radar_tabs.h",
+    "cloud_scanner_script.cc",
+    "cloud_scanner_script.h",
+    "cloud_service.cc",
+    "cloud_service.h",
+    "cloud_window.cc",
+    "cloud_window.h",
+  ]
+  public_deps = [
+    ":features",
+    ":geometry",
+    ":mojo_bindings",
+    "//chrome/browser:browser_public_dependencies",
+    "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//components/history/core/browser",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//services/network/public/cpp",
+    "//ui/base/unowned_user_data",
+  ]
+  deps = [
+    ":ca",
+    ":headers",
+    "//base",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/history",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/cloud/chrome:resources",
+    "//chrome/browser/resources/cloud/newtab:resources",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/webui:favicon_source",
+    "//chrome/browser/ui/webui:webui_util",
+    "//components/favicon/content",
+    "//components/favicon_base",
+    "//components/keyed_service/core",
+    "//components/omnibox/browser",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//content/public/common",
+    "//net",
+    "//net/traffic_annotation",
+    "//services/network/public/mojom",
+    "//skia",
+    "//third_party/metrics_proto",
+    "//ui/base",
+    "//ui/base/clipboard",
+    "//ui/gfx",
+    "//ui/webui",
+    "//url",
+  ]
+}
+
+mojom("mojo_bindings") {
+  sources = [ "cloud_chrome.mojom" ]
+  webui_module_path = "/"
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+}

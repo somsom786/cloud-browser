@@ -1,0 +1,54 @@
+# Copyright 2026 The Cloud Authors
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
+
+assert(!is_android)
+
+source_set("cloud") {
+  sources = [
+    "cloud_browser_layout.cc",
+    "cloud_browser_layout.h",
+    "cloud_chrome_view.cc",
+    "cloud_chrome_view.h",
+    "cloud_drop_overlay.cc",
+    "cloud_drop_overlay.h",
+    "cloud_hooks_views.cc",
+    "cloud_modal_dialog_host.cc",
+    "cloud_modal_dialog_host.h",
+  ]
+  public_deps = [
+    "//chrome/browser:browser_public_dependencies",
+    "//chrome/browser/ui/views/frame:browser_view_tabbed_layout_impl",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//ui/views",
+    "//ui/views/controls/webview",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:branded_strings",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/cloud:features",
+    "//chrome/browser/ui/cloud:geometry",
+    "//chrome/browser/ui/cloud:headers",
+    "//chrome/browser/ui/cloud:impl",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/frame:browser_view_layout_delegate_impl",
+    "//chrome/browser/ui/views/frame:contents_web_view",
+    "//chrome/browser/ui/views/frame:multi_contents_view",
+    "//cc/paint",
+    "//chrome/browser/ui/views/toolbar",
+    "//components/web_modal",
+    "//chrome/browser/ui/views/infobars",
+    "//chrome/browser/ui/views/side_panel",
+    "//chrome/browser/ui/webui:webui_util",
+    "//content/public/browser",
+    "//skia",
+    "//ui/base",
+    "//ui/compositor",
+    "//ui/events",
+    "//ui/gfx",
+    "//url",
+  ]
+}

@@ -1,0 +1,22 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Cloud
+GenericName=Web Browser
+Comment=The browser for memecoin traders
+Exec=cloud %U
+Icon=cloud
+StartupWMClass=cloud
+StartupNotify=true
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=cloud
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Exec=cloud --incognito

@@ -1,0 +1,20 @@
+Name: Wonder Icons
+Short Name: wonder-icons
+URL: https://github.com/aquila-lab/wonder-icons
+Version: 1.0.2
+Revision: 12b89060bcf07cfdc4605af9981a8b71edc748b9
+Update Mechanism: Manual
+License: MIT
+License File: LICENSE
+Security Critical: no
+Shipped: yes
+Description:
+Interface icons from Wonder (https://wonder.design/icons), each drawn
+separately at 16, 20 and 24 px. The Cloud browser chrome
+(chrome://cloud-chrome.top-chrome) uses them for its buttons; they take
+currentColor through CSS masks.
+Local Modifications:
+Only the 16 px drawings the Cloud UI uses are included, copied unmodified
+from icons/16/ of the upstream repository: adjust, arrow-left,
+arrow-right, chevron-right, close, flex-row, globe, grid, grid-layout,
+lock-closed, maximize, plus, refresh, search, sidebar, square.

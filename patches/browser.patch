@@ -1,0 +1,406 @@
+diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+index 378e1a6f0c8b..e3b8fc25e414 100644
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -21,6 +21,8 @@
+ #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar.mojom.h"
+ #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
+ #include "chrome/browser/new_tab_page/new_tab_page_util.h"
++#include "chrome/browser/ui/cloud/cloud_chrome.mojom.h"
++#include "chrome/browser/ui/cloud/cloud_chrome_ui.h"
+ #include "chrome/browser/ui/lens/lens_overlay_untrusted_ui.h"
+ #include "chrome/browser/ui/lens/lens_side_panel_untrusted_ui.h"
+ #include "chrome/browser/ui/ui_features.h"
+@@ -632,6 +634,8 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
+                CustomizeColorSchemeModeHandlerFactory>()
+       .Add<help_bubble::mojom::HelpBubbleHandlerFactory>();
+ 
++  registry.ForWebUI<CloudChromeUI>().Add<cloud::mojom::PageHandlerFactory>();
++
+   if (webui_browser::IsWebUIBrowserEnabled()) {
+     registry.ForWebUI<WebUIBrowserUI>()
+         .Add<webui_browser::mojom::PageHandlerFactory>()
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+index 831aaa964eab..c76c3fe6dd67 100644
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -78,6 +78,7 @@ source_set("impl") {
+     "//chrome/browser/first_run",
+     "//chrome/browser/gcm",
+     "//chrome/browser/glic",
++    "//chrome/browser/ui/cloud:headers",
+     "//chrome/browser/glic/suggestions",
+     "//chrome/browser/gpu",
+     "//chrome/browser/hid",
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index 35b02686a1d2..d3b6b4c3f221 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -88,6 +88,7 @@
+ #include "chrome/browser/tips/core/tips_prefs.h"
+ #include "chrome/browser/tracing/chrome_tracing_delegate.h"
+ #include "chrome/browser/ui/browser_ui_prefs.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/network_profile_bubble.h"
+ #include "chrome/browser/ui/performance_controls/performance_controls_metrics.h"
+ #include "chrome/browser/ui/prefs/prefs_tab_helper.h"
+@@ -1854,6 +1855,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+                           const std::string& locale) {
+   TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");
++  cloud::RegisterProfilePrefs(registry);
+   // User prefs. Please keep this list alphabetized.
+   AccessibilityLabelsService::RegisterProfilePrefs(registry);
+   registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index abdfdada9bfe..bdca2904ee58 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -113,6 +113,7 @@
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+ #include "chrome/browser/ui/chrome_pages.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+ #include "chrome/browser/ui/exclusive_access/keyboard_lock_controller.h"
+ #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
+@@ -2007,7 +2008,8 @@ void RenderViewContextMenu::AppendLinkItems() {
+       // Opening a link in split view should also go through the same
+       // constraints as opening a link in a new tab since a split view tab is a
+       // new tab that is then joined with the current active tab.
+-      if (IsNormalBrowser()) {
++      if (IsNormalBrowser() &&
++          !cloud::DisablesChromeSplitView(GetBrowser())) {
+         tabs::TabInterface* tab =
+             tabs::TabInterface::MaybeGetFromContents(GetWebContents());
+         auto [string_id, icon] =
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+index 5ded1d627608..5cc51282ea0a 100644
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -65,6 +65,8 @@ group("resources") {
+       "autofill_ml_internals:resources",
+       "bookmarks:resources",
+       "certificate_manager:resources",
++      "cloud/chrome:resources",
++      "cloud/newtab:resources",
+       "content_settings:resources",
+       "contextual_cueing/internals:resources",
+       "data_sharing:resources",
+diff --git a/chrome/browser/search/BUILD.gn b/chrome/browser/search/BUILD.gn
+index 886a7756a301..30083b7dc7da 100644
+--- a/chrome/browser/search/BUILD.gn
++++ b/chrome/browser/search/BUILD.gn
+@@ -76,6 +76,7 @@ source_set("search") {
+       "//chrome/app/theme:theme_resources_grit",
+       "//chrome/browser/resources/new_tab_page_instant:resources",
+       "//chrome/browser/resources/new_tab_page_instant:resources_grit",
++      "//chrome/browser/ui/cloud:headers",
+       "//chrome/browser/ui/webui:theme_source",
+       "//chrome/common:constants",
+       "//chrome/common:non_code_constants",
+diff --git a/chrome/browser/search/search.cc b/chrome/browser/search/search.cc
+index 6d3e318b62f1..d32986a69abe 100644
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -41,6 +41,7 @@
+ #else
+ #include "chrome/browser/search/instant_service.h"
+ #include "chrome/browser/search/instant_service_factory.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h"
+ #endif
+@@ -172,6 +173,12 @@ struct NewTabURLDetails {
+       return NewTabURLDetails(GURL(), NEW_TAB_URL_INCOGNITO);
+     }
+ 
++#if !BUILDFLAG(IS_ANDROID)
++    if (const char* const cloud_url = cloud::NewTabPageURL()) {
++      return NewTabURLDetails(GURL(cloud_url), NEW_TAB_URL_VALID);
++    }
++#endif
++
+     const bool default_is_google = DefaultSearchProviderIsGoogle(profile);
+ 
+ #if BUILDFLAG(IS_ANDROID)
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index 238f8625e42d..0566c6d5383f 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -1958,6 +1958,10 @@ static_library("ui") {
+       # views/search_engines:impl includes headers still built as part of this
+       # target (views/frame/browser_view.h, etc.) that can't be split out yet.
+       "//chrome/browser/ui/views/search_engines:impl",
++
++      # The Cloud UI's views include frame headers built as part of this
++      # target (vertical_tab_strip_region_view.h, etc.).
++      "//chrome/browser/ui/views/cloud",
+       "//chrome/browser/download:impl",
+       "//chrome/browser/ui/browser_web_contents_delegate",
+ 
+@@ -2527,6 +2531,11 @@ static_library("ui") {
+       "//chrome/browser/ui/webui/whats_new:impl",
+       "//chrome/browser/ui/webui_browser",
+       "//chrome/browser/ui/webui_browser:impl",
++
++      # Cloud UI: browser_view.cc and the WebUI binders call into it.
++      "//chrome/browser/ui/cloud:headers",
++      "//chrome/browser/ui/cloud:impl",
++      "//chrome/browser/ui/views/cloud",
+       "//chrome/browser/ui/window_sizer",
+       "//chrome/browser/ui/window_sizer:impl",
+       "//chrome/browser/visited_url_ranking:impl",
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index 921461b9e9bd..cc768947a2f7 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -67,6 +67,7 @@
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/bubble_anchor_util.h"
+ #include "chrome/browser/ui/chrome_pages.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
+ #include "chrome/browser/ui/dialogs/browser_dialogs.h"
+ #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
+@@ -2771,7 +2772,8 @@ void BrowserCommandController::UpdateCommandsForTabStripStateChanged() {
+                                          CanMoveActiveTabToNewWindow(browser_));
+   command_updater_->UpdateCommandEnabled(
+       IDC_NEW_SPLIT_TAB,
+-      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
++          !cloud::DisablesChromeSplitView(browser_));
+   command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
+                                          CanGroupAllUngroupedTabs(browser_));
+ 
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index 562d8529586f..1bddf73d3406 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -18,11 +18,21 @@
+ #include "ui/base/ui_base_features.h"
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++// Defined in chrome/browser/ui/cloud/cloud_features.cc.
++namespace cloud {
++BASE_DECLARE_FEATURE(kCloudUI);
++}  // namespace cloud
++
+ namespace {
+ 
++// True when the WebUI toolbar controls must not be used: in the process
++// overhead experiment, and with the Cloud UI, which draws back, forward,
++// reload and the address field itself and keeps only the native extensions
++// cluster, downloads and the app menu (see chrome/browser/ui/views/cloud/).
+ bool IsProcessOverheadExperimentActive() {
+   return base::FeatureList::IsEnabled(
+-      features::kWebUIToolbarProcessOverheadExperiment);
++             features::kWebUIToolbarProcessOverheadExperiment) ||
++         base::FeatureList::IsEnabled(cloud::kCloudUI);
+ }
+ 
+ }  // namespace
+diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
+index d1973034eed4..1b1cde16b001 100644
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -2198,6 +2198,7 @@ if (!is_chromeos) {
+       "//chrome/app:generated_resources",
+       "//chrome/app/theme:theme_resources",
+       "//chrome/browser/ui:layout_constants",
++      "//chrome/browser/ui/cloud:headers",
+       "//chrome/browser/ui/color:color_headers",
+       "//chrome/browser/ui/views:tab_icon_view",
+       "//chrome/browser/ui/views/tabs:new_tab_button",
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index b68f089aebf8..1231a6fd71d5 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -91,6 +91,7 @@
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/browser_window_state.h"
+ #include "chrome/browser/ui/browser_window_theme_observer.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/dialogs/browser_dialogs.h"
+ #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
+@@ -1977,6 +1978,7 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
+                                      int reason) {
+   DCHECK(new_contents);
+   TRACE_EVENT0("ui", "BrowserView::OnActiveTabChanged");
++  cloud::WillChangeActiveTab(this, old_contents, new_contents);
+   views::WebView* active_contents_view = GetActiveContentsWebView();
+   bool tab_change_in_split_view =
+       IsTabChangeInSplitView(old_contents, new_contents);
+@@ -2119,6 +2121,7 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
+   UpdateTitleBar();
+ 
+   CHECK_DEREF(TranslateBubbleController::From(browser_.get())).CloseBubble();
++  cloud::DidChangeActiveTab(this, old_contents, new_contents);
+ }
+ 
+ void BrowserView::OnTabDetached(content::WebContents* contents,
+@@ -2360,6 +2363,9 @@ void BrowserView::SetFocusToLocationBar(bool is_user_initiated) {
+     return;
+   }
+ #endif
++  if (cloud::FocusLocationBar(this)) {
++    return;
++  }
+   if (!IsLocationBarVisible()) {
+     return;
+   }
+@@ -3265,6 +3271,11 @@ content::KeyboardEventProcessingResult BrowserView::PreHandleKeyboardEvent(
+   }
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
++      cloud::HandleAccelerator(this, accelerator)) {
++    return content::KeyboardEventProcessingResult::HANDLED;
++  }
++
+   content::KeyboardEventProcessingResult result =
+       browser_widget_->PreHandleKeyboardEvent(event);
+   if (result != content::KeyboardEventProcessingResult::NOT_HANDLED) {
+@@ -3444,6 +3455,10 @@ WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHost() {
+ 
+ WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHostFor(
+     content::WebContents* web_contents) {
++  if (web_modal::WebContentsModalDialogHost* const host =
++          cloud::GetModalHostFor(this, web_contents)) {
++    return host;
++  }
+   ContentsContainerView* const contents_container_view =
+       multi_contents_view_->GetContentsContainerViewFor(web_contents);
+   // `contents_container_view` can be null in cases where a modal dialog is
+@@ -4662,6 +4677,11 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
+   }
+ #endif  // BUILDFLAG(IS_MAC)
+ 
++  if (const std::optional<int> cloud_hit =
++          cloud::NonClientHitTest(this, point)) {
++    return *cloud_hit;
++  }
++
+   // Since the TabStrip only renders in some parts of the top of the window,
+   // the un-obscured area is considered to be part of the non-client caption
+   // area of the window. So we need to treat hit-tests in these regions as
+@@ -5119,9 +5139,14 @@ void BrowserView::AddedToWidget() {
+   layout_views.top_container_separator = top_container_separator_;
+   // LINT.ThenChange(//chrome/browser/ui/views/frame/layout/browser_view_layout.h:BrowserViewLayoutViews)
+ 
+-  SetLayoutManager(BrowserViewLayout::CreateLayout(
+-      std::make_unique<BrowserViewLayoutDelegateImpl>(*this), browser(),
+-      std::move(layout_views)));
++  std::unique_ptr<BrowserViewLayout> layout =
++      cloud::MaybeCreateCloudLayout(this, layout_views);
++  if (!layout) {
++    layout = BrowserViewLayout::CreateLayout(
++        std::make_unique<BrowserViewLayoutDelegateImpl>(*this), browser(),
++        std::move(layout_views));
++  }
++  SetLayoutManager(std::move(layout));
+ 
+   EnsureFocusOrder();
+ 
+diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
+index 62f69255e0ec..ce176e4f2e15 100644
+--- a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
++++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
+@@ -10,6 +10,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "build/buildflag.h"
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/frame/browser_native_widget.h"
+@@ -531,6 +532,9 @@ gfx::Size OpaqueBrowserFrameView::GetBrowserViewMinimumSize() const {
+ }
+ 
+ bool OpaqueBrowserFrameView::ShouldShowCaptionButtons() const {
++  if (cloud::HidesCaptionButtons(GetBrowserView())) {
++    return false;
++  }
+   return GetShowWindowTitleBar();
+ }
+ 
+@@ -591,7 +595,9 @@ bool OpaqueBrowserFrameView::UseCustomFrame() const {
+ }
+ 
+ bool OpaqueBrowserFrameView::IsFrameCondensed() const {
+-  return BrowserFrameView::IsFrameCondensed() || !ShouldShowCaptionButtons();
++  // Not ShouldShowCaptionButtons(): the Cloud UI hides the buttons but keeps
++  // the restored frame's resize borders.
++  return BrowserFrameView::IsFrameCondensed() || !GetShowWindowTitleBar();
+ }
+ 
+ OpaqueBrowserFrameView::FrameButtonStyle
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+index 7341632b43d3..488cbdff2c5e 100644
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -112,6 +112,7 @@ source_set("configs") {
+   if (!is_android) {
+     deps += [
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
++      "//chrome/browser/ui/cloud:impl",
+       "//chrome/browser/ui/webui/access_code_cast",
+       "//chrome/browser/ui/webui/app_service_internals",
+       "//chrome/browser/ui/webui/autofill_ml_internals",
+diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+index 139fecebd564..adbb7c75b7f1 100644
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -83,6 +83,8 @@
+ #if !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/actor/ui/actor_overlay_ui.h"
+ #include "chrome/browser/contextual_cueing/internals/contextual_cueing_internals_ui.h"
++#include "chrome/browser/ui/cloud/cloud_chrome_ui.h"
++#include "chrome/browser/ui/cloud/cloud_newtab_ui.h"
+ #include "chrome/browser/ui/tabs/tab_group_home/tab_group_home_ui.h"
+ #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
+ #include "chrome/browser/ui/webui_browser/webui_browser_ui.h"
+@@ -356,6 +358,8 @@ void RegisterChromeWebUIConfigs() {
+   map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AutofillMlInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
++  map.AddWebUIConfig(std::make_unique<CloudChromeUIConfig>());
++  map.AddWebUIConfig(std::make_unique<CloudNewTabUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<CommentsSidePanelUIConfig>());
+diff --git a/chrome/chrome_paks.gni b/chrome/chrome_paks.gni
+index 12a5e53584f9..ea6cf6d45043 100644
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -219,6 +219,8 @@ template("chrome_extra_paks") {
+         "$root_gen_dir/chrome/browser/actor/resources/actor_common_resources.pak",
+         "$root_gen_dir/chrome/browser/indigo/resources/indigo_browser_resources.pak",
+         "$root_gen_dir/chrome/certificate_manager_resources.pak",
++        "$root_gen_dir/chrome/cloud_chrome_resources.pak",
++        "$root_gen_dir/chrome/cloud_newtab_resources.pak",
+         "$root_gen_dir/chrome/contextual_cueing_internals_resources.pak",
+         "$root_gen_dir/chrome/data_sharing_resources.pak",
+         "$root_gen_dir/chrome/dev_ui_resources.pak",
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+index 8749c14d44f1..d4a7064e1b7f 100644
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -1799,6 +1799,16 @@
+     "includes": [10140],
+   },
+ 
++  # Cloud UI. Kept last so that adding it does not shift any existing ids.
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud/chrome/resources.grd": {
++    "META": {"sizes": {"includes": [40]}},
++    "includes": [10250],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud/newtab/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [10260],
++  },
++
+   "<(SHARED_INTERMEDIATE_DIR)/THIS_IS_A_PLACEHOLDER.grd": {
+     "META": {"sizes": {"includes": [800]}},
+     "includes": [12000],

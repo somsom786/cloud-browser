@@ -1,0 +1,208 @@
+// Copyright 2026 The Cloud Authors
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+// The channel between the browser and chrome://cloud-chrome.top-chrome, the
+// full-window WebUI drawn behind the page views. It mirrors the IPC of the
+// original Cloud app: one coalesced state push down, small commands up.
+module cloud.mojom;
+
+import "url/mojom/url.mojom";
+
+struct Tab {
+  // tabs::TabHandle raw value.
+  int32 id;
+  url.mojom.Url url;
+  string title;
+  // The tab's current favicon as a data: URL, or empty.
+  string icon;
+  bool loading;
+};
+
+struct Pane {
+  // Absent when the pane is empty.
+  int32? tab;
+  url.mojom.Url url;
+  string title;
+  string icon;
+  // CSS colour from the page's theme-color, or empty.
+  string theme;
+  bool loading;
+};
+
+// A verified token on the Radar. Only tokens DexScreener lists get here.
+struct CaEntry {
+  // The token's contract address.
+  string ca;
+  // "SOL", "BASE" or "BSC".
+  string chain;
+  // "x.com · @handle", "Telegram · name", a host...
+  string source;
+  // When the token was last seen, in milliseconds since the Unix epoch.
+  double at_ms;
+  // When the post was written, or 0.
+  double post_ms;
+  // Ticker and name from DexScreener (sanitized by the browser).
+  string symbol;
+  string name;
+  // Preformatted, or empty when unknown: "$0.0012", "$48.2K".
+  string price;
+  string liquidity;
+  // Posted by one of the tracked X accounts.
+  bool tracked;
+  bool warm;
+};
+
+struct Fav {
+  string name;
+  url.mojom.Url url;
+  // The site's bundled icon, a chrome://cloud-newtab/icons/ URL.
+  string icon;
+};
+
+struct Terminal {
+  string key;
+  string label;
+};
+
+struct Settings {
+  bool sidebar;
+  bool auto_copy;
+  bool prewarm;
+  bool auto_open;
+  string terminal;
+  // Scan ordinary pages for addresses too (X, Telegram and Discord always).
+  bool scan_generic;
+  // Auto-copy and auto-open only react to these: hosts ("x.com") and
+  // accounts ("@name"), space separated. Empty means every source.
+  string auto_sources;
+  // Seconds between two automatic actions.
+  int32 cooldown;
+  // Tracked X accounts, "name" separated by spaces.
+  string tracked_accounts;
+  // An x.com list to open as the tracker, or empty.
+  string tracker_list;
+};
+
+struct State {
+  // Metrics of cloud_geometry.h, in CSS px. The page tiles its pane cells
+  // from these and its own viewport size, so they follow a window resize in
+  // the same frame as the native page views do.
+  int32 top;
+  int32 head;
+  int32 sidebar_width;
+  int32 padding;
+  int32 gap;
+  int32 layout;
+  int32 active;
+  bool maximized;
+  array<Pane> panes;
+  array<Tab> tabs;
+  array<CaEntry> cas;
+  // URLs the address field can inline-complete to.
+  array<string> hist;
+  Settings settings;
+  array<Terminal> terminals;
+  int32 blocked;
+  array<Fav> favs;
+  // Width in CSS px at the right end of the top bar that the browser fills
+  // with native views (extensions puzzle and pinned extensions, downloads,
+  // app menu), so those can anchor popups and bubbles. Keep it free.
+  int32 native_tail;
+};
+
+struct Toast {
+  // "info" or "block".
+  string kind;
+  string title;
+  string text;
+  // The label of a button on the toast ("Undo"), or empty.
+  string action;
+  // Passed back to ToastAction().
+  int32 token;
+};
+
+enum WindowAction {
+  kClose,
+  kMinimize,
+  kMaximize,
+};
+
+enum NavAction {
+  kBack,
+  kForward,
+  kReload,
+};
+
+enum PaneAction {
+  // Makes the pane the only one.
+  kExpand,
+  // Removes the pane from the layout; its tab stays open.
+  kClose,
+  // The pane's page navigates back, forward or reloads.
+  kBack,
+  kForward,
+  kReload,
+};
+
+// Where a dragged tab landed on a pane.
+enum DropZone {
+  // The middle: the tab replaces the pane's tab.
+  kReplace,
+  // An edge: the tab gets a new pane before (left or above) or after (right
+  // or below) the pane, growing the layout.
+  kBefore,
+  kAfter,
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Browser -> WebUI.
+interface Page {
+  // Sent once the page is ready and whenever the state changes.
+  SetState(State state);
+  // Opens the inline address field of `pane`.
+  Edit(int32 pane);
+  ShowToast(Toast toast);
+};
+
+// WebUI -> Browser.
+interface PageHandler {
+  Ready();
+  Window(WindowAction action);
+  // Acts on the active pane.
+  Nav(NavAction action);
+  NewTab();
+  CloseTab(int32 id);
+  ShowTab(int32 id);
+  MoveTab(int32 id, int32 to);
+  TabToPane(int32 id, int32 pane);
+  DropTab(int32 id, int32 pane, DropZone zone);
+  // While a tab is dragged over the panes: the part of the window (CSS px)
+  // the drop would take, outlined above the pages. An empty rect clears it.
+  SetDropHint(int32 x, int32 y, int32 width, int32 height);
+  FocusPane(int32 pane);
+  Pane(int32 pane, PaneAction action);
+  SetLayout(int32 n);
+  ToggleSidebar();
+  StartEdit(int32 pane);
+  Go(int32 pane, string text);
+  Open(url.mojom.Url url);
+  // Opens (or switches to) chrome://extensions.
+  OpenExtensions();
+  OpenCa(string ca);
+  CopyCa(string ca);
+  SetSetting(string key, bool on);
+  SetTerminal(string key);
+  // Text settings: "autoSources", "tracked", "trackerList" and "cooldown".
+  SetText(string key, string value);
+  // Runs the action (Undo) of a toast.
+  ToastAction(int32 token);
+  ClearRadar();
+  // Opens the X tracker: the list, or a live search of the tracked accounts.
+  OpenTracker();
+};

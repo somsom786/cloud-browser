@@ -1,0 +1,18 @@
+# Cloud release build. Copy to out/Cloud/args.gn, then `gn gen out/Cloud`.
+is_debug = false
+is_component_build = false
+is_official_build = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+chrome_pgo_phase = 0
+use_sysroot = true
+treat_warnings_as_errors = false
+# Plain ninja: lighter on RAM than siso for a local-only build.
+use_siso = false
+
+# Google API keys are deliberately left unset: sync, Google sign-in, network
+# geolocation and the spelling service are unavailable. Extensions, the Chrome
+# Web Store and passkeys/WebAuthn do not need them.

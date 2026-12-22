@@ -1,0 +1,47 @@
+# Copyright 2026 The Cloud Authors
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//chrome/common/features.gni")
+import("//tools/grit/grit_rule.gni")
+import("//ui/webui/resources/tools/generate_grd.gni")
+
+assert(!is_android)
+
+# chrome://cloud-newtab: static HTML and CSS, no script.
+_files = [
+  "cloud_newtab.css",
+  "cloud_newtab.html",
+  "icons/axiom.png",
+  "icons/dexscreener.png",
+  "icons/gmgn.png",
+  "icons/jupiter.png",
+  "icons/pumpfun.png",
+  "icons/solscan.png",
+  "icons/telegram.png",
+  "icons/x.png",
+]
+
+grit("resources") {
+  defines = chrome_grit_defines
+
+  enable_input_discovery_for_gn_analyze = false
+  source = "$target_gen_dir/resources.grd"
+  inputs = _files
+  deps = [ ":build_grd" ]
+  outputs = [
+    "grit/cloud_newtab_resources.h",
+    "grit/cloud_newtab_resources_map.cc",
+    "grit/cloud_newtab_resources_map.h",
+    "cloud_newtab_resources.pak",
+  ]
+  output_dir = "$root_gen_dir/chrome"
+}
+
+generate_grd("build_grd") {
+  grd_prefix = "cloud_newtab"
+  out_grd = "$target_gen_dir/resources.grd"
+  input_files = _files
+  input_files_base_dir = rebase_path(".", "//")
+}

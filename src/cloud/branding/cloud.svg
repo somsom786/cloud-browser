@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Cloud</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2A1065"/><stop offset=".26" stop-color="#5B1FD6"/><stop offset=".52" stop-color="#8B3BF0"/><stop offset=".76" stop-color="#C94FC0"/><stop offset="1" stop-color="#FF7A6E"/></linearGradient><clipPath id="t"><rect x="64" y="64" width="896" height="896" rx="214"/></clipPath></defs>
+<g clip-path="url(#t)"><rect width="1024" height="1024" fill="url(#g)"/></g>
+<g fill="#FFFFFF" transform="translate(141.65 135.44) scale(0.72333)"><g transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)">
+<path d="M4945 8074 c-424 -43 -782 -166 -1102 -380 -580 -388 -947 -986
+-1028 -1677 -22 -189 -19 -186 -205 -232 -939 -234 -1510 -1194 -1273 -2140
+176 -705 791 -1235 1525 -1314 135 -15 4296 -15 4439 0 792 80 1439 656 1614
+1433 207 926 -343 1873 -1250 2151 -66 20 -138 42 -159 49 -59 18 -75 47 -101
+187 -185 1004 -948 1750 -1946 1904 -100 15 -430 28 -514 19z m-562 -2293
+c339 -162 501 -829 327 -1341 -112 -327 -345 -513 -570 -456 -383 98 -589 792
+-403 1358 125 380 391 561 646 439z m1794 -1 c408 -201 532 -1079 220 -1558
+-299 -460 -772 -259 -913 388 -29 133 -27 449 4 590 104 470 402 721 689 580z"/>
+</g></g>
+</svg>

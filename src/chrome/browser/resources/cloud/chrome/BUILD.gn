@@ -1,0 +1,49 @@
+# Copyright 2026 The Cloud Authors
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//ui/webui/resources/tools/build_webui.gni")
+
+assert(!is_android)
+
+build_webui("build") {
+  grd_prefix = "cloud_chrome"
+
+  static_files = [
+    "cloud_chrome.css",
+    "cloud_chrome.html",
+    "third_party/wonder_icons/16/adjust.svg",
+    "third_party/wonder_icons/16/arrow-left.svg",
+    "third_party/wonder_icons/16/arrow-right.svg",
+    "third_party/wonder_icons/16/chevron-right.svg",
+    "third_party/wonder_icons/16/close.svg",
+    "third_party/wonder_icons/16/flex-row.svg",
+    "third_party/wonder_icons/16/globe.svg",
+    "third_party/wonder_icons/16/grid-layout.svg",
+    "third_party/wonder_icons/16/grid.svg",
+    "third_party/wonder_icons/16/lock-closed.svg",
+    "third_party/wonder_icons/16/maximize.svg",
+    "third_party/wonder_icons/16/plus.svg",
+    "third_party/wonder_icons/16/refresh.svg",
+    "third_party/wonder_icons/16/search.svg",
+    "third_party/wonder_icons/16/sidebar.svg",
+    "third_party/wonder_icons/16/square.svg",
+  ]
+
+  ts_files = [
+    "browser_proxy.ts",
+    "cloud_chrome.ts",
+  ]
+
+  webui_context_type = "trusted"
+
+  ts_deps = [
+    "//ui/webui/resources/js:build_ts",
+    "//ui/webui/resources/mojo:build_ts",
+  ]
+
+  mojo_files_deps = [ "//chrome/browser/ui/cloud:mojo_bindings_ts__generator" ]
+  mojo_files =
+      [ "$root_gen_dir/chrome/browser/ui/cloud/cloud_chrome.mojom-webui.ts" ]
+}

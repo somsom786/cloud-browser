@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Copyright 2026 The Cloud Authors
+     This Source Code Form is subject to the terms of the Mozilla Public License,
+     v. 2.0. If a copy of the MPL was not distributed with this file, You can
+     obtain one at https://mozilla.org/MPL/2.0/. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cloud</title>
+<link rel="stylesheet" href="cloud_chrome.css">
+</head>
+<body>
+<svg class="defs" width="0" height="0">
+  <symbol id="mark" viewBox="128 120 768 768"><g transform="translate(0,1024) scale(0.1,-0.1)"><path d="M4945 8074 c-424 -43 -782 -166 -1102 -380 -580 -388 -947 -986 -1028 -1677 -22 -189 -19 -186 -205 -232 -939 -234 -1510 -1194 -1273 -2140 176 -705 791 -1235 1525 -1314 135 -15 4296 -15 4439 0 792 80 1439 656 1614 1433 207 926 -343 1873 -1250 2151 -66 20 -138 42 -159 49 -59 18 -75 47 -101 187 -185 1004 -948 1750 -1946 1904 -100 15 -430 28 -514 19z m-562 -2293 c339 -162 501 -829 327 -1341 -112 -327 -345 -513 -570 -456 -383 98 -589 792 -403 1358 125 380 391 561 646 439z m1794 -1 c408 -201 532 -1079 220 -1558 -299 -460 -772 -259 -913 388 -29 133 -27 449 4 590 104 470 402 721 689 580z"/></g></symbol>
+  <symbol id="g-x" viewBox="0 0 8 8"><path d="m2 2 4 4M6 2 2 6"/></symbol>
+  <symbol id="g-min" viewBox="0 0 8 8"><path d="M1.8 4h4.4"/></symbol>
+  <symbol id="g-max" viewBox="0 0 8 8"><path d="M2.2 5.8V2.2h3.6M5.8 2.2v3.6H2.2"/></symbol>
+</svg>
+
+<header id="top">
+  <div class="lead">
+    <div class="lights">
+      <button class="l-close" data-win="close" aria-label="Close window"><svg><use href="#g-x"/></svg></button>
+      <button class="l-min" data-win="minimize" aria-label="Minimize"><svg><use href="#g-min"/></svg></button>
+      <button class="l-max" data-win="maximize" aria-label="Maximize"><svg><use href="#g-max"/></svg></button>
+    </div>
+    <svg class="brand" role="img" aria-label="Cloud"><use href="#mark"/></svg>
+    <button class="ib" id="sideBtn" aria-label="Toggle sidebar (Ctrl+S)"><span class="i i-sidebar"></span></button>
+    <button class="ib" data-nav="back" aria-label="Back"><span class="i i-back"></span></button>
+    <button class="ib" data-nav="forward" aria-label="Forward"><span class="i i-forward"></span></button>
+    <button class="ib" data-nav="reload" aria-label="Reload (Ctrl+R)"><span class="i i-reload"></span></button>
+  </div>
+  <div class="mid">
+    <div class="strip" id="strip" role="tablist" aria-label="Tabs"></div>
+    <button class="ib add-tab" id="stripAdd" aria-label="New tab (Ctrl+T)"><span class="i i-plus"></span></button>
+    <div class="grab"></div>
+  </div>
+  <div class="tail">
+    <div class="seg" id="layouts" role="group" aria-label="Layout">
+      <button data-n="1" aria-label="Single (Ctrl+Shift+1)"><span class="i i-layout-1"></span></button>
+      <button data-n="2" aria-label="Split (Ctrl+Shift+2)"><span class="i i-layout-2"></span></button>
+      <button data-n="3" aria-label="Three (Ctrl+Shift+3)"><span class="i i-layout-3"></span></button>
+      <button data-n="4" aria-label="Grid (Ctrl+Shift+4)"><span class="i i-layout-4"></span></button>
+    </div>
+    <button class="shield" id="shieldBtn" aria-label="Wallet firewall and settings" aria-expanded="false" title="Wallet firewall and settings"><span class="i i-shield"></span><span id="shieldText">Protected</span></button>
+  </div>
+</header>
+
+<aside>
+  <div class="favs" id="favs"></div>
+  <button class="row add" id="newTab"><span class="i i-plus"></span>New tab</button>
+  <ul class="list" id="tabs" aria-label="Open tabs"></ul>
+  <div class="divider"></div>
+  <div class="sec">Radar<span class="n" id="caCount"></span></div>
+  <div class="empty" id="caEmpty">Contract addresses posted on X, Telegram and Discord show up here the moment they appear.</div>
+  <ul class="list" id="cas" aria-label="Contract addresses"></ul>
+  <div class="drawer" id="drawer"><div><div class="card">
+    <div class="grp">Radar actions</div>
+    <button class="opt" data-key="autoCopy" role="switch">Auto-copy new CAs<span class="sw"></span></button>
+    <button class="opt" data-key="autoOpen" role="switch">Open new CAs instantly<span class="sw"></span></button>
+    <div class="hint">Off by default. Verified tokens only, never while a text field or wallet popup has focus, with a cooldown and an Undo.</div>
+    <label class="fld">Only from (empty: every source)<input id="autoSources" type="text" maxlength="400" placeholder="x.com  @name  telegram" spellcheck="false" autocomplete="off"></label>
+    <label class="fld">Cooldown, seconds<input id="cooldown" type="number" min="1" max="3600"></label>
+    <div class="grp">Sources</div>
+    <button class="opt" data-key="scanGeneric" role="switch">Scan web pages<span class="sw"></span></button>
+    <label class="fld">Tracked X accounts<input id="tracked" type="text" maxlength="1500" placeholder="name1 name2" spellcheck="false" autocomplete="off"></label>
+    <label class="fld">X list for the tracker (link)<input id="trackerList" type="text" maxlength="200" placeholder="https://x.com/i/lists/…" spellcheck="false" autocomplete="off"></label>
+    <button class="opt" id="trackerBtn">Open X tracker<span class="i i-more go"></span></button>
+    <div class="grp">General</div>
+    <label class="opt">Terminal<select id="terminal"></select></label>
+    <button class="opt" data-key="prewarm" role="switch">Preload terminals<span class="sw"></span></button>
+    <button class="opt" id="clearRadar">Clear Radar</button>
+    <button class="opt" id="extBtn">Extensions<span class="i i-more go"></span></button>
+  </div></div></div>
+  <div class="foot"><span class="i i-shield"></span><span id="footText">Firewall on</span>
+    <button class="ib" id="tuneBtn" aria-label="Settings" aria-expanded="false" title="Settings"><span class="i i-settings"></span></button></div>
+</aside>
+<div id="toasts"></div>
+<div id="cells"></div>
+<script type="module" src="cloud_chrome.js"></script>
+</body>
+</html>
