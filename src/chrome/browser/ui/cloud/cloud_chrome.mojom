@@ -51,7 +51,13 @@ struct CaEntry {
   string liquidity;
   // Posted by one of the tracked X accounts.
   bool tracked;
+  // The coin's page is loaded in the background and opens right away.
   bool warm;
+  // What the coin check found ("Can be frozen · Top 10 hold 62%"), or empty
+  // while there is no answer.
+  string check;
+  // "ok" (nothing found), "warn" or "bad"; empty while there is no answer.
+  string check_level;
 };
 
 struct Fav {
@@ -83,6 +89,13 @@ struct Settings {
   string tracked_accounts;
   // An x.com list to open as the tracker, or empty.
   string tracker_list;
+  // Block sites on the scam list.
+  bool firewall;
+  // Hide private keys and recovery phrases on every page.
+  bool streamer;
+  // Look for addresses in pictures too.
+  bool read_images;
+  bool coin_checks;
 };
 
 struct State {
@@ -104,7 +117,11 @@ struct State {
   array<string> hist;
   Settings settings;
   array<Terminal> terminals;
+  // Scam sites blocked since the browser started.
   int32 blocked;
+  // Keys are being hidden now: streamer mode is on, or a page shares the
+  // screen.
+  bool streaming;
   array<Fav> favs;
   // Width in CSS px at the right end of the top bar that the browser fills
   // with native views (extensions puzzle and pinned extensions, downloads,
@@ -196,6 +213,8 @@ interface PageHandler {
   OpenExtensions();
   OpenCa(string ca);
   CopyCa(string ca);
+  // The pointer rests on a coin: load its page in the background.
+  PreloadCa(string ca);
   SetSetting(string key, bool on);
   SetTerminal(string key);
   // Text settings: "autoSources", "tracked", "trackerList" and "cooldown".

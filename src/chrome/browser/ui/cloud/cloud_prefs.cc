@@ -17,7 +17,7 @@ namespace prefs {
 namespace {
 // The terminals Cloud can open an address on. See cloud_terminals.cc.
 constexpr std::string_view kTerminalKeys[] = {
-    "axiom", "gmgn", "photon", "bullx", "dexscreener",
+    "axiom", "gmgn", "terminal", "photon", "bullx", "dexscreener",
 };
 }  // namespace
 
@@ -29,6 +29,10 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kAutoOpen, false);
   registry->RegisterStringPref(kTerminal, kDefaultTerminal);
   registry->RegisterBooleanPref(kScanGeneric, true);
+  registry->RegisterBooleanPref(kFirewall, true);
+  registry->RegisterBooleanPref(kStreamer, false);
+  registry->RegisterBooleanPref(kReadImages, false);
+  registry->RegisterBooleanPref(kCoinChecks, true);
   registry->RegisterStringPref(kAutoSources, std::string());
   registry->RegisterIntegerPref(kCooldown, kDefaultCooldownSeconds);
   registry->RegisterListPref(kTrackedAccounts);

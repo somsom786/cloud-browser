@@ -18,7 +18,12 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cloud/cloud_ca.h"
+#include "chrome/browser/ui/cloud/cloud_coin_check.h"
+#include "chrome/browser/ui/cloud/cloud_image_reader.h"
+#include "chrome/browser/ui/cloud/cloud_preloader.h"
 #include "chrome/browser/ui/cloud/cloud_prefs.h"
+#include "chrome/browser/ui/cloud/cloud_scam_list.h"
+#include "chrome/browser/ui/cloud/cloud_streamer.h"
 #include "chrome/browser/ui/cloud/cloud_terminals.h"
 #include "chrome/browser/ui/cloud/cloud_window.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -30,6 +35,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "ui/base/base_window.h"
 #include "ui/base/clipboard/clipboard.h"
@@ -55,6 +61,10 @@ constexpr base::TimeDelta kManualCopyQuiet = base::Seconds(20);
 // A token that was just copied or opened is not copied or opened again.
 constexpr int kMaxAutoOpensPerHour = 20;
 constexpr size_t kMaxUndos = 8;
+// New coins can come faster than their pages load.
+constexpr base::TimeDelta kPreloadInterval = base::Seconds(4);
+// Coins from the last session that are checked again at startup.
+constexpr size_t kChecksAtStart = 12;
 constexpr int32_t kGuardWorld = content::ISOLATED_WORLD_ID_CONTENT_END + 8;
 
 double NowMs() {
@@ -109,7 +119,7 @@ struct CloudService::Context {
 // Something a toast's action undoes.
 struct CloudService::Undo {
   int token = 0;
-  enum class Kind { kCopy, kOpen } kind = Kind::kCopy;
+  enum class Kind { kCopy, kOpen, kUnblock } kind = Kind::kCopy;
   base::WeakPtr<CloudWindow> window;
   // kCopy: the clipboard before, and the sequence number after Cloud wrote.
   std::u16string previous_text;
@@ -119,6 +129,8 @@ struct CloudService::Undo {
   tabs::TabHandle displaced = tabs::TabHandle::Null();
   tabs::TabHandle navigated = tabs::TabHandle::Null();
   int pane = 0;
+  // kUnblock: the page to open after all.
+  GURL url;
 };
 
 // static
@@ -138,6 +150,20 @@ CloudService::CloudService(Profile* profile)
       store_(profile->GetPrefs()),
       client_(profile->GetURLLoaderFactory(), DexScreenerOverride()) {
   profile_observation_.Observe(profile);
+  const auto changed = base::BindRepeating(&CloudService::NotifyChanged,
+                                           weak_factory_.GetWeakPtr());
+  checker_ =
+      std::make_unique<CoinChecker>(profile->GetURLLoaderFactory(), changed);
+  preloader_ = std::make_unique<Preloader>(profile, changed);
+  streamer_ = std::make_unique<Streamer>(profile, changed);
+  image_reader_ = std::make_unique<ImageReader>(profile);
+  ScamList::Get().Start(profile->GetPath().DirName(),
+                        profile->GetURLLoaderFactory());
+  if (profile->GetPrefs()->GetBoolean(prefs::kCoinChecks)) {
+    for (const RadarEntry* entry : store_.Newest(kChecksAtStart)) {
+      checker_->Check(entry->token);
+    }
+  }
   OnTrackedChanged();
   clipboard_seen_ =
       ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
@@ -153,6 +179,13 @@ CloudService::~CloudService() = default;
 
 void CloudService::OnProfileWillBeDestroyed(Profile* profile) {
   shut_down_ = true;
+  // The hidden page and everything that uses the network go before the
+  // profile does. Windows are gone by now, so nothing uses streamer mode.
+  preloader_->Drop();
+  image_reader_.reset();
+  checker_.reset();
+  streamer_.reset();
+  ScamList::Get().Stop();
   clipboard_timer_.Stop();
   save_timer_.Stop();
   store_.Save();
@@ -174,6 +207,105 @@ void CloudService::RemoveWindow(CloudWindow* window) {
 
 bool CloudService::ScanGeneric() {
   return profile_->GetPrefs()->GetBoolean(prefs::kScanGeneric);
+}
+
+bool CloudService::ReadImages() {
+  return profile_->GetPrefs()->GetBoolean(prefs::kReadImages);
+}
+
+void CloudService::OnImage(content::WebContents* contents,
+                           const PageInfo& page,
+                           const Detection& post,
+                           const SkBitmap& image) {
+  if (!shut_down_) {
+    image_reader_->Read(
+        image, base::BindOnce(&CloudService::OnImageRead,
+                              weak_factory_.GetWeakPtr(),
+                              contents->GetWeakPtr(), page, post));
+  }
+}
+
+void CloudService::OnImageRead(base::WeakPtr<content::WebContents> contents,
+                               const PageInfo& page,
+                               const Detection& post,
+                               std::vector<std::string> addresses) {
+  if (!contents) {
+    return;
+  }
+  std::vector<Detection> detections;
+  for (std::string& address : addresses) {
+    if (const std::optional<Chain> chain = ClassifyCa(address)) {
+      Detection detection = post;
+      detection.ca = std::move(address);
+      detection.chain = *chain;
+      detections.push_back(std::move(detection));
+    }
+  }
+  OnDrain(contents.get(), page, std::move(detections));
+}
+
+const CoinCheck* CloudService::CheckOf(const TokenInfo& token) const {
+  return checker_ && profile_->GetPrefs()->GetBoolean(prefs::kCoinChecks)
+             ? checker_->Find(token)
+             : nullptr;
+}
+
+GURL CloudService::UrlOf(const TokenInfo& token) const {
+  return TerminalUrl(profile_->GetPrefs()->GetString(prefs::kTerminal), token);
+}
+
+bool CloudService::IsPreloaded(const TokenInfo& token) const {
+  return preloader_->IsReady(UrlOf(token));
+}
+
+void CloudService::PreloadToken(const std::string& address) {
+  const RadarEntry* entry = store_.Find(address);
+  if (entry && !shut_down_ &&
+      profile_->GetPrefs()->GetBoolean(prefs::kPrewarm)) {
+    preloader_->Load(UrlOf(entry->token));
+  }
+}
+
+void CloudService::OnSettingChanged() {
+  if (shut_down_) {
+    return;
+  }
+  if (!profile_->GetPrefs()->GetBoolean(prefs::kPrewarm)) {
+    preloader_->Drop();
+  }
+  if (profile_->GetPrefs()->GetBoolean(prefs::kCoinChecks)) {
+    for (const RadarEntry* entry : store_.Newest(kChecksAtStart)) {
+      checker_->Check(entry->token);
+    }
+  }
+  streamer_->Update();
+  NotifyChanged();
+}
+
+void CloudService::OnBlocked(content::WebContents* contents,
+                             const GURL& url,
+                             bool main_frame) {
+  ++blocked_;
+  NotifyChanged();
+  tabs::TabInterface* const tab =
+      tabs::TabInterface::MaybeGetFromContents(contents);
+  CloudWindow* const window =
+      tab ? CloudWindow::From(tab->GetBrowserWindowInterface()) : nullptr;
+  if (!main_frame || !window) {
+    return;
+  }
+  auto undo = std::make_unique<Undo>();
+  undo->token = NextToken();
+  undo->kind = Undo::Kind::kUnblock;
+  undo->window = window->GetWeakPtr();
+  undo->navigated = tab->GetHandle();
+  undo->url = url;
+  Toast(window, {"block", "Scam site blocked", std::string(url.host()),
+                 "Open anyway", undo->token});
+  undos_.push_back(std::move(undo));
+  if (undos_.size() > kMaxUndos) {
+    undos_.erase(undos_.begin());
+  }
 }
 
 void CloudService::OnTrackedChanged() {
@@ -311,6 +443,9 @@ void CloudService::OnVerified(Detection detection,
   if (!upsert.is_event) {
     return;
   }
+  if (profile_->GetPrefs()->GetBoolean(prefs::kCoinChecks)) {
+    checker_->Check(upsert.entry->token);
+  }
   // A page that was just opened shows old posts: those fill the Radar but
   // never trigger anything.
   const bool stale = context->post_ms > 0 &&
@@ -330,6 +465,11 @@ void CloudService::Announce(const RadarEntry& entry,
   }
   MaybeAutoCopy(entry, context);
   MaybeAutoOpen(entry, context);
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (WindowFor(*context) && now - last_preload_ >= kPreloadInterval) {
+    last_preload_ = now;
+    PreloadToken(entry.token.address);
+  }
 }
 
 CloudWindow* CloudService::WindowFor(const Context& context) {
@@ -528,7 +668,13 @@ std::optional<int> CloudService::OpenInPane(CloudWindow* window,
   undo->window = window->GetWeakPtr();
   undo->pane = target;
   content::WebContents* const current = panes.PaneContents(target);
-  if (current && current->GetLastCommittedURL().host() == host) {
+  const bool in_terminal =
+      current && current->GetLastCommittedURL().host() == host;
+  // An automatic open leaves the terminal's tab where it is, so that it can be
+  // undone by going back.
+  std::unique_ptr<content::WebContents> ready =
+      manual || !in_terminal ? preloader_->Take(url) : nullptr;
+  if (in_terminal && !ready) {
     // The terminal is there: go to the token in it.
     if (tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(current)) {
       undo->navigated = tab->GetHandle();
@@ -537,7 +683,11 @@ std::optional<int> CloudService::OpenInPane(CloudWindow* window,
     params.transition_type = ui::PAGE_TRANSITION_LINK;
     current->GetController().LoadURLWithParams(params);
   } else {
-    NavigateParams params(window->browser(), url, ui::PAGE_TRANSITION_LINK);
+    NavigateParams params =
+        ready ? NavigateParams(window->browser(), std::move(ready))
+              : NavigateParams(window->browser(), url,
+                               ui::PAGE_TRANSITION_LINK);
+    params.transition = ui::PAGE_TRANSITION_LINK;
     params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
     Navigate(&params);
     content::WebContents* const created = params.navigated_or_inserted_contents;
@@ -551,7 +701,17 @@ std::optional<int> CloudService::OpenInPane(CloudWindow* window,
     if (undo->displaced == undo->created) {
       undo->displaced = tabs::TabHandle::Null();
     }
+    const tabs::TabHandle replaced =
+        in_terminal ? undo->displaced : tabs::TabHandle::Null();
     panes.TabToPane(undo->created, target);
+    if (tabs::TabInterface* old = replaced.Get()) {
+      // The loaded page takes the place of the terminal's tab.
+      TabStripModel* const model = window->browser()->GetTabStripModel();
+      const int index = model->GetIndexOfTab(old);
+      if (index >= 0) {
+        model->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
+      }
+    }
   }
   if (!manual && previous_active != target) {
     // Do not take the user's pane away from them.
@@ -679,6 +839,15 @@ void CloudService::RunToastAction(int token) {
   undos_.erase(it);
   CloudWindow* const window = undo->window.get();
   if (!window) {
+    return;
+  }
+  if (undo->kind == Undo::Kind::kUnblock) {
+    ScamList::Get().Allow(undo->url.host());
+    if (tabs::TabInterface* tab = undo->navigated.Get()) {
+      content::NavigationController::LoadURLParams params(undo->url);
+      params.transition_type = ui::PAGE_TRANSITION_LINK;
+      tab->GetContents()->GetController().LoadURLWithParams(params);
+    }
     return;
   }
   if (undo->kind == Undo::Kind::kCopy) {

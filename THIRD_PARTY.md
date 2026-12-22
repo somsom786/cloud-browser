@@ -38,6 +38,14 @@ Cloud is built on [Chromium](https://www.chromium.org). The files in `patches` c
 
 The interface icons are from [Wonder Icons](https://github.com/aquila-lab/wonder-icons), under the [MIT license](src/chrome/browser/resources/cloud/chrome/third_party/wonder_icons/LICENSE).
 
+## BIP-39 word list
+
+Streamer mode recognises recovery phrases with the English word list from [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt), under the MIT license.
+
+## Services
+
+These are contacted while Cloud runs and aren't part of this repo: the [DEX Screener](https://docs.dexscreener.com) and [GoPlus](https://gopluslabs.io) APIs, and MetaMask's [eth-phishing-detect](https://github.com/MetaMask/eth-phishing-detect) list. Chromium downloads its own text reader when you turn on reading addresses in images.
+
 ## Site logos
 
 The logos in `src/chrome/browser/resources/cloud/newtab/icons` belong to their owners. They're only there to label links to those sites. Cloud isn't affiliated with any of them.

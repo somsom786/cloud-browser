@@ -18,6 +18,7 @@ class BrowserViewLayout;
 struct BrowserViewLayoutViews;
 
 namespace content {
+class NavigationThrottleRegistry;
 class WebContents;
 }
 
@@ -85,6 +86,9 @@ void DidChangeActiveTab(BrowserView* browser_view,
 web_modal::WebContentsModalDialogHost* GetModalHostFor(
     BrowserView* browser_view,
     content::WebContents* contents);
+
+// Adds the firewall to a navigation (see cloud_firewall.h).
+void AddNavigationThrottles(content::NavigationThrottleRegistry& registry);
 
 // Registers Cloud's profile prefs (see cloud_prefs.h).
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);

@@ -29,11 +29,12 @@ CloudWindow::CloudWindow(BrowserWindowInterface* browser, Delegate* delegate)
   saved_layout_ = prefs->GetInteger(prefs::kLayout);
   panes_ = std::make_unique<CloudPaneController>(browser, this, saved_layout_);
   // Radar: not for private windows, whose pages must leave no history.
-  if (!browser->GetProfile()->IsOffTheRecord()) {
-    if (CloudService* service = CloudService::Get(browser->GetProfile())) {
+  const bool scan = !browser->GetProfile()->IsOffTheRecord();
+  if (CloudService* service = CloudService::Get(browser->GetProfile())) {
+    if (scan) {
       service->AddWindow(this);
-      radar_tabs_ = std::make_unique<RadarTabs>(browser, service);
     }
+    radar_tabs_ = std::make_unique<RadarTabs>(browser, service, scan);
   }
 }
 

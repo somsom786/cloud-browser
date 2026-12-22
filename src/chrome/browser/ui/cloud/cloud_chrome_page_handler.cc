@@ -25,6 +25,9 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cloud/cloud_ca.h"
+#include "chrome/browser/ui/cloud/cloud_coin_check.h"
+#include "chrome/browser/ui/cloud/cloud_service.h"
+#include "chrome/browser/ui/cloud/cloud_streamer.h"
 #include "chrome/browser/ui/cloud/cloud_chrome_ui.h"
 #include "chrome/browser/ui/cloud/cloud_geometry.h"
 #include "chrome/browser/ui/cloud/cloud_newtab_ui.h"
@@ -134,12 +137,20 @@ const char* ChainLabel(cloud::Net net) {
   return "";
 }
 
-cloud::mojom::CaEntryPtr RadarRow(const cloud::RadarEntry& e) {
+cloud::mojom::CaEntryPtr RadarRow(const cloud::CloudService& service,
+                                  const cloud::RadarEntry& e) {
+  std::string check;
+  std::string level;
+  if (const cloud::CoinCheck* found = service.CheckOf(e.token)) {
+    level = found->danger ? "bad" : found->warnings.empty() ? "ok" : "warn";
+    check = found->warnings.empty() ? "No warnings"
+                                    : base::JoinString(found->warnings, " · ");
+  }
   return cloud::mojom::CaEntry::New(
       e.token.address, ChainLabel(e.token.net), cloud::SourceLabel(e),
       e.last_seen_ms, e.post_ms, e.token.symbol, e.token.name,
       FormatUsd(e.token.price_usd), FormatUsd(e.token.liquidity_usd),
-      e.tracked, /*warm=*/false);
+      e.tracked, service.IsPreloaded(e.token), check, level);
 }
 
 std::string ThemeColorOf(content::WebContents* contents) {
@@ -304,10 +315,16 @@ cloud::mojom::StatePtr CloudChromePageHandler::BuildState() {
       prefs->GetBoolean(cloud::prefs::kScanGeneric),
       prefs->GetString(cloud::prefs::kAutoSources),
       prefs->GetInteger(cloud::prefs::kCooldown), TrackedText(),
-      prefs->GetString(cloud::prefs::kTrackerList));
+      prefs->GetString(cloud::prefs::kTrackerList),
+      prefs->GetBoolean(cloud::prefs::kFirewall),
+      prefs->GetBoolean(cloud::prefs::kStreamer),
+      prefs->GetBoolean(cloud::prefs::kReadImages),
+      prefs->GetBoolean(cloud::prefs::kCoinChecks));
   if (service_) {
+    state->blocked = service_->blocked();
+    state->streaming = service_->streamer().active();
     for (const cloud::RadarEntry* entry : service_->store().Newest(kMaxRadar)) {
-      state->cas.push_back(RadarRow(*entry));
+      state->cas.push_back(RadarRow(*service_, *entry));
     }
   }
 
@@ -668,11 +685,22 @@ void CloudChromePageHandler::SetSetting(const std::string& key, bool on) {
     name = cloud::prefs::kAutoOpen;
   } else if (key == "scanGeneric") {
     name = cloud::prefs::kScanGeneric;
+  } else if (key == "firewall") {
+    name = cloud::prefs::kFirewall;
+  } else if (key == "streamer") {
+    name = cloud::prefs::kStreamer;
+  } else if (key == "readImages") {
+    name = cloud::prefs::kReadImages;
+  } else if (key == "coinChecks") {
+    name = cloud::prefs::kCoinChecks;
   }
   if (!name) {
     return;
   }
   browser_->GetProfile()->GetPrefs()->SetBoolean(name, on);
+  if (service_) {
+    service_->OnSettingChanged();
+  }
   ScheduleUpdate();
 }
 
@@ -751,6 +779,12 @@ void CloudChromePageHandler::SetText(const std::string& key,
 void CloudChromePageHandler::ToastAction(int32_t token) {
   if (service_) {
     service_->RunToastAction(token);
+  }
+}
+
+void CloudChromePageHandler::PreloadCa(const std::string& ca) {
+  if (service_) {
+    service_->PreloadToken(ca);
   }
 }
 

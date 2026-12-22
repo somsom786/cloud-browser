@@ -1414,3 +1414,38 @@ svg.defs {
   color: var(--ink);
   font: 12.5px var(--mono);
 }
+
+.ca .rdy {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1D9A62;
+  flex: none;
+}
+
+.ca .chk {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ca .chk.warn {
+  color: #A34A08;
+}
+
+.ca .chk.bad {
+  color: #C22B2B;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ca .chk.warn {
+    color: #FFB067;
+  }
+
+  .ca .chk.bad {
+    color: #FF8A8A;
+  }
+}

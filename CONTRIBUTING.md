@@ -6,7 +6,7 @@ Small fixes can go straight to a pull request. For anything bigger, open an issu
 
 | Path | What's in it |
 | --- | --- |
-| `src/chrome/browser/ui/cloud` | Radar, split view, settings, terminal links |
+| `src/chrome/browser/ui/cloud` | Radar, split view, safety features, settings, terminal links |
 | `src/chrome/browser/ui/views/cloud` | The window itself |
 | `src/chrome/browser/resources/cloud` | Sidebar, tabs and new tab page (TypeScript, HTML, CSS) |
 | `src/cloud` | Logo, build settings, Linux launcher |

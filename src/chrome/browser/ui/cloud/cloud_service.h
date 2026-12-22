@@ -36,6 +36,11 @@ class WebContents;
 namespace cloud {
 
 class CloudWindow;
+class CoinChecker;
+class ImageReader;
+class Preloader;
+class Streamer;
+struct CoinCheck;
 
 // A message for the toast area of a window's UI.
 struct ToastInfo {
@@ -74,6 +79,13 @@ class CloudService : public base::SupportsUserData::Data,
 
   Profile* profile() const { return profile_; }
   const CaStore& store() const { return store_; }
+  Streamer& streamer() { return *streamer_; }
+  // Scam sites blocked since the browser started.
+  int blocked() const { return blocked_; }
+  // What the coin check found, or null while there is no answer.
+  const CoinCheck* CheckOf(const TokenInfo& token) const;
+  // The token's page is loaded in the background.
+  bool IsPreloaded(const TokenInfo& token) const;
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -82,6 +94,11 @@ class CloudService : public base::SupportsUserData::Data,
 
   // CloudPageScanner::Sink:
   bool ScanGeneric() override;
+  bool ReadImages() override;
+  void OnImage(content::WebContents* contents,
+               const PageInfo& page,
+               const Detection& post,
+               const SkBitmap& image) override;
   void OnDrain(content::WebContents* contents,
                const PageInfo& page,
                std::vector<Detection> detections) override;
@@ -98,6 +115,14 @@ class CloudService : public base::SupportsUserData::Data,
                  const std::string& address,
                  Chain chain);
   void ClearRadar();
+  // Loads the page of a Radar token in the background.
+  void PreloadToken(const std::string& address);
+  // The firewall stopped `url` in `contents`.
+  void OnBlocked(content::WebContents* contents,
+                 const GURL& url,
+                 bool main_frame);
+  // Applies a setting that was just changed.
+  void OnSettingChanged();
   // A plain message in the toast area of `window`.
   void ShowNotice(CloudWindow* window,
                   const std::string& title,
@@ -118,6 +143,11 @@ class CloudService : public base::SupportsUserData::Data,
   struct Context;
   struct Undo;
 
+  void OnImageRead(base::WeakPtr<content::WebContents> contents,
+                   const PageInfo& page,
+                   const Detection& post,
+                   std::vector<std::string> addresses);
+  GURL UrlOf(const TokenInfo& token) const;
   void Verify(Detection detection, std::shared_ptr<Context> context);
   void OnVerified(Detection detection,
                   std::shared_ptr<Context> context,
@@ -154,12 +184,18 @@ class CloudService : public base::SupportsUserData::Data,
   raw_ptr<Profile> profile_;
   CaStore store_;
   DexScreenerClient client_;
+  std::unique_ptr<CoinChecker> checker_;
+  std::unique_ptr<Preloader> preloader_;
+  std::unique_ptr<Streamer> streamer_;
+  std::unique_ptr<ImageReader> image_reader_;
+  int blocked_ = 0;
   std::vector<raw_ptr<CloudWindow>> windows_;
   base::ObserverList<Observer> observers_;
   std::vector<std::string> tracked_;
 
   base::TimeTicks last_auto_copy_;
   base::TimeTicks last_auto_open_;
+  base::TimeTicks last_preload_;
   base::TimeTicks last_toast_;
   std::deque<base::TimeTicks> auto_opens_;
   // The clipboard as Cloud last saw it, and when it last changed under

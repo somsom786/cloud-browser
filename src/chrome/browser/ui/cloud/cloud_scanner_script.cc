@@ -165,12 +165,45 @@ constexpr char kScript[] = R"JS((function() {
                    {childList: true, subtree: true, characterData: true});
   later(document.body || document.documentElement);
 
+  var PHOTOS = {
+    x: 'article a[href*="/photo/"] img[src*="pbs.twimg.com/media/"]',
+    telegram: '.Message .media-inner img,.bubble img.media-photo',
+    discord: 'li[id^="chat-messages-"] img[src*="/attachments/"]'
+  };
+  var seenImages = new Set();
+  // The pictures of posts that have not been handed over yet.
+  function images() {
+    var out = [];
+    if (!PHOTOS[SITE]) { return out; }
+    var all = document.querySelectorAll(PHOTOS[SITE]);
+    for (var i = all.length - 1; i >= 0 && out.length < 6; i--) {
+      var img = all[i], src = img.currentSrc || img.src;
+      if (!src || !img.complete || img.naturalWidth < 160) { continue; }
+      src = src.replace(/([?&]name=)\w+/, '$1large');
+      if (seenImages.has(src)) { continue; }
+      if (seenImages.size > 2000) { seenImages.clear(); }
+      seenImages.add(src);
+      var c = context(img) || {author: '', post: '', ts: 0, ad: false};
+      if (SITE === 'x') {
+        // The link of a photo names its post, also inside a quote.
+        var m = /^\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/.exec(
+            img.closest('a').getAttribute('href') || '');
+        c = {author: m ? m[1] : '', post: m ? m[2] : '', ts: c.ts,
+             quoted: !!m && m[2] !== c.post, ad: c.ad};
+      }
+      out.push({src: src, author: c.author, post: c.post, ts: c.ts,
+                quoted: !!c.quoted, ad: !!c.ad});
+    }
+    return out;
+  }
+
   window.__cloudScan = true;
-  window.__cloudDrain = function() {
+  window.__cloudDrain = function(withImages) {
     var items = queue.splice(0, 100);
     return JSON.stringify({
       v: 1, path: location.pathname.slice(0, 64), ready: document.readyState,
-      mut: lastMutation, scanned: scanned, items: items});
+      mut: lastMutation, scanned: scanned, items: items,
+      images: withImages ? images() : []});
   };
 })();)JS";
 
@@ -182,8 +215,9 @@ std::u16string ScannerScript(std::string_view site) {
   return base::UTF8ToUTF16(script);
 }
 
-std::u16string DrainExpression() {
-  return u"window.__cloudDrain ? window.__cloudDrain() : null";
+std::u16string DrainExpression(bool images) {
+  return images ? u"window.__cloudDrain ? window.__cloudDrain(true) : null"
+                : u"window.__cloudDrain ? window.__cloudDrain(false) : null";
 }
 
 }  // namespace cloud

@@ -12,7 +12,10 @@ Trading usually means a dozen tabs and a lot of copying addresses between them. 
 
 Leave X, Telegram or Discord open in a pane and new coins show up in the sidebar with their price, liquidity and who posted them. Anything DEX Screener doesn't list is dropped, so wallet addresses and typos never reach you.
 
-- Opens coins in Axiom, GMGN, Photon, BullX or DEX Screener
+- Opens coins in Axiom, GMGN, Terminal by Pump.fun, Photon, BullX or DEX Screener
+- Loads new coins in the background, so they open right away
+- Checks each coin with GoPlus and warns you if it can be frozen, minted or blocked from selling
+- Can read addresses in pictures. Turn this on in settings
 - Works with Solana, Base and BNB Chain
 - Marks posts from the X accounts you track
 - Can copy or open new coins by itself. Both are off until you turn them on, and both have an undo
@@ -33,6 +36,12 @@ Up to four pages at once. Drag a tab onto a pane to put it there, or onto an edg
 
 Chrome extensions work, wallets included.
 
+## Safety
+
+**Scam sites.** Cloud checks every page against MetaMask's public list and stops the ones on it before they load. The list is kept on your computer.
+
+**Streamer mode.** Private keys and recovery phrases are blacked out on web pages and in wallet popups. It turns on by itself when a page in Cloud shares your screen. Cloud can't tell when OBS is recording, so turn it on yourself before you stream.
+
 ## Build it
 
 <img src="docs/images/parts.webp" alt="Chromium plus this repo makes Cloud" width="100%">
@@ -49,12 +58,7 @@ The script downloads Chromium, adds Cloud on top and prints the build command wh
 
 ## Next up
 
-- [ ] Wallet firewall: block known scam sites and show what a transaction does before you sign
-- [ ] Preload the terminal so coins open faster
-- [ ] Coin checks in the Radar
-- [ ] Read addresses from images
-- [ ] Streamer mode: black out private keys and seed phrases on screen
-- [ ] Terminal by Pump.fun
+- [ ] Show what a transaction does before you sign
 - [ ] Windows and macOS
 
 Want to take one? Open an issue first so two people don't build the same thing.

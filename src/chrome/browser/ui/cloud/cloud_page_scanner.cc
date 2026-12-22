@@ -18,6 +18,8 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/isolated_world_ids.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 
 namespace cloud {
@@ -28,6 +30,8 @@ namespace {
 constexpr int32_t kWorldId = content::ISOLATED_WORLD_ID_CONTENT_END + 7;
 constexpr size_t kMaxResult = 256 * 1024;
 constexpr size_t kMaxDetections = 100;
+constexpr size_t kMaxImages = 6;
+constexpr uint32_t kMaxImageSize = 2048;
 constexpr base::TimeDelta kPoll = base::Milliseconds(700);
 
 bool HostIs(std::string_view host, std::string_view site) {
@@ -89,6 +93,25 @@ std::optional<std::string> SiteOf(const GURL& url, bool scan_generic) {
   return "web";
 }
 
+namespace {
+
+// Who posted `d` and when.
+Detection PostOf(const base::DictValue& d) {
+  Detection post;
+  // X handles are strict; other sites' names are display text.
+  post.author = CleanName(d.FindString("author"), 40);
+  post.post = CleanName(d.FindString("post"), 40);
+  if (std::optional<double> ts = d.FindDouble("ts");
+      ts && std::isfinite(*ts) && *ts > 1.4e12 && *ts < 4.1e12) {
+    post.post_ms = *ts;
+  }
+  post.quoted = d.FindBool("quoted").value_or(false);
+  post.ad = d.FindBool("ad").value_or(false);
+  return post;
+}
+
+}  // namespace
+
 std::optional<Drain> ParseDrain(const base::Value& value) {
   if (!value.is_string() || value.GetString().size() > kMaxResult) {
     return std::nullopt;
@@ -110,6 +133,19 @@ std::optional<Drain> ParseDrain(const base::Value& value) {
       mut && std::isfinite(*mut)) {
     drain.page.last_mutation_ms = *mut;
   }
+  if (const base::ListValue* images = dict->FindList("images")) {
+    for (const base::Value& item : *images) {
+      const base::DictValue* d = item.GetIfDict();
+      const std::string* src = d ? d->FindString("src") : nullptr;
+      if (!src || src->size() > 2048 || drain.images.size() >= kMaxImages) {
+        continue;
+      }
+      GURL url(*src);
+      if (url.SchemeIs("https") || url.SchemeIsBlob()) {
+        drain.images.push_back({std::move(url), PostOf(*d)});
+      }
+    }
+  }
   const base::ListValue* items = dict->FindList("items");
   if (!items) {
     return drain;
@@ -127,19 +163,9 @@ std::optional<Drain> ParseDrain(const base::Value& value) {
     if (!chain || ca->find_first_of(" \t\r\n") != std::string::npos) {
       continue;
     }
-    Detection detection;
+    Detection detection = PostOf(*d);
     detection.ca = *ca;
     detection.chain = *chain;
-    // X handles are strict; other sites' names are display text.
-    std::string author = CleanName(d->FindString("author"), 40);
-    detection.author = author;
-    detection.post = CleanName(d->FindString("post"), 40);
-    if (std::optional<double> ts = d->FindDouble("ts");
-        ts && std::isfinite(*ts) && *ts > 1.4e12 && *ts < 4.1e12) {
-      detection.post_ms = *ts;
-    }
-    detection.quoted = d->FindBool("quoted").value_or(false);
-    detection.ad = d->FindBool("ad").value_or(false);
     drain.detections.push_back(std::move(detection));
   }
   return drain;
@@ -184,7 +210,7 @@ void CloudPageScanner::Tick() {
   }
   in_flight_ = true;
   frame->ExecuteJavaScriptInIsolatedWorld(
-      DrainExpression(),
+      DrainExpression(sink_->ReadImages()),
       base::BindOnce(&CloudPageScanner::OnDrained, weak_factory_.GetWeakPtr()),
       kWorldId);
 }
@@ -229,7 +255,26 @@ void CloudPageScanner::OnDrained(base::Value result) {
   }
   drain->page.site = *site;
   drain->page.host = url.host();
+  for (PageImage& image : drain->images) {
+    contents->DownloadImage(
+        image.url, /*is_favicon=*/false, gfx::Size(), kMaxImageSize,
+        /*bypass_cache=*/false,
+        base::BindOnce(&CloudPageScanner::OnImage, weak_factory_.GetWeakPtr(),
+                       drain->page, std::move(image.post)));
+  }
   sink_->OnDrain(contents, drain->page, std::move(drain->detections));
+}
+
+void CloudPageScanner::OnImage(PageInfo page,
+                               Detection post,
+                               int id,
+                               int status,
+                               const GURL& url,
+                               const std::vector<SkBitmap>& bitmaps,
+                               const std::vector<gfx::Size>& sizes) {
+  if (web_contents() && !bitmaps.empty()) {
+    sink_->OnImage(web_contents(), page, post, bitmaps.front());
+  }
 }
 
 }  // namespace cloud

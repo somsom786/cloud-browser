@@ -1,3 +1,15 @@
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 5aa5b0447d68..c727cd9cdfc3 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1286,6 +1286,7 @@ source_set("core") {
+       "repost_form_warning_controller.cc",
+     ]
+     deps += [
++      "//chrome/browser/ui/cloud:headers",
+       ":chrome_process_singleton",
+       ":repost_form_warning_controller",
+       "//chrome/browser/accessibility/live_caption",
 diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 index 378e1a6f0c8b..e3b8fc25e414 100644
 --- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
@@ -20,6 +32,29 @@ index 378e1a6f0c8b..e3b8fc25e414 100644
    if (webui_browser::IsWebUIBrowserEnabled()) {
      registry.ForWebUI<WebUIBrowserUI>()
          .Add<webui_browser::mojom::PageHandlerFactory>()
+diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+index dfa341dccc51..bec5961dee90 100644
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -126,6 +126,7 @@
+ #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++#include "chrome/browser/ui/cloud/cloud_hooks.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+@@ -309,6 +310,10 @@ void CreateAndAddChromeThrottlesForNavigation(
+ #endif  // BUILDFLAG(IS_ANDROID)
+   }
+ 
++#if !BUILDFLAG(IS_ANDROID)
++  cloud::AddNavigationThrottles(registry);
++#endif
++
+   DSEPrewarmNavigationThrottle::MaybeCreateAndAdd(registry);
+   if (!features::IsDsePreload2Enabled()) {
+     SearchPrefetchNavigationThrottle::MaybeCreateAndAdd(registry);
 diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
 index 831aaa964eab..c76c3fe6dd67 100644
 --- a/chrome/browser/prefs/BUILD.gn

@@ -8,12 +8,15 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cloud/cloud_page_scanner.h"
 #include "chrome/browser/ui/cloud/cloud_service.h"
+#include "chrome/browser/ui/cloud/cloud_streamer.h"
 #include "content/public/browser/web_contents.h"
 
 namespace cloud {
 
-RadarTabs::RadarTabs(BrowserWindowInterface* browser, CloudService* service)
-    : service_(service) {
+RadarTabs::RadarTabs(BrowserWindowInterface* browser,
+                     CloudService* service,
+                     bool scan)
+    : service_(service), scan_(scan) {
   TabStripModel* const model = browser->GetTabStripModel();
   model->AddObserver(this);
   for (int i = 0; i < model->count(); ++i) {
@@ -21,7 +24,11 @@ RadarTabs::RadarTabs(BrowserWindowInterface* browser, CloudService* service)
   }
 }
 
-RadarTabs::~RadarTabs() = default;
+RadarTabs::~RadarTabs() {
+  for (content::WebContents* contents : covered_) {
+    service_->streamer().Remove(contents);
+  }
+}
 
 void RadarTabs::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
@@ -48,7 +55,11 @@ void RadarTabs::OnTabStripModelChanged(
 }
 
 void RadarTabs::Add(content::WebContents* contents) {
-  if (!contents || scanners_.contains(contents)) {
+  if (!contents || !covered_.insert(contents).second) {
+    return;
+  }
+  service_->streamer().Add(contents);
+  if (!scan_) {
     return;
   }
   scanners_[contents] =
@@ -57,6 +68,9 @@ void RadarTabs::Add(content::WebContents* contents) {
 
 void RadarTabs::Remove(content::WebContents* contents) {
   scanners_.erase(contents);
+  if (covered_.erase(contents)) {
+    service_->streamer().Remove(contents);
+  }
 }
 
 }  // namespace cloud

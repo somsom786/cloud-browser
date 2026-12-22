@@ -61,14 +61,20 @@
     <div class="hint">Off by default. Verified tokens only, never while a text field or wallet popup has focus, with a cooldown and an Undo.</div>
     <label class="fld">Only from (empty: every source)<input id="autoSources" type="text" maxlength="400" placeholder="x.com  @name  telegram" spellcheck="false" autocomplete="off"></label>
     <label class="fld">Cooldown, seconds<input id="cooldown" type="number" min="1" max="3600"></label>
+    <div class="grp">Safety</div>
+    <button class="opt" data-key="firewall" role="switch">Block scam sites<span class="sw"></span></button>
+    <button class="opt" data-key="coinChecks" role="switch">Check new coins<span class="sw"></span></button>
+    <button class="opt" data-key="streamer" role="switch">Streamer mode<span class="sw"></span></button>
+    <div class="hint">Streamer mode hides private keys and recovery phrases. It turns on by itself when a page in Cloud shares your screen. Turn it on yourself before you stream with another app.</div>
     <div class="grp">Sources</div>
     <button class="opt" data-key="scanGeneric" role="switch">Scan web pages<span class="sw"></span></button>
+    <button class="opt" data-key="readImages" role="switch">Read addresses in images<span class="sw"></span></button>
     <label class="fld">Tracked X accounts<input id="tracked" type="text" maxlength="1500" placeholder="name1 name2" spellcheck="false" autocomplete="off"></label>
     <label class="fld">X list for the tracker (link)<input id="trackerList" type="text" maxlength="200" placeholder="https://x.com/i/lists/…" spellcheck="false" autocomplete="off"></label>
     <button class="opt" id="trackerBtn">Open X tracker<span class="i i-more go"></span></button>
     <div class="grp">General</div>
     <label class="opt">Terminal<select id="terminal"></select></label>
-    <button class="opt" data-key="prewarm" role="switch">Preload terminals<span class="sw"></span></button>
+    <button class="opt" data-key="prewarm" role="switch">Preload coins<span class="sw"></span></button>
     <button class="opt" id="clearRadar">Clear Radar</button>
     <button class="opt" id="extBtn">Extensions<span class="i i-more go"></span></button>
   </div></div></div>

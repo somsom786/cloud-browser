@@ -17,8 +17,9 @@
 #include "base/values.h"
 #include "chrome/browser/ui/cloud/cloud_ca.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "url/gurl.h"
 
-class GURL;
+class SkBitmap;
 
 namespace cloud {
 
@@ -61,9 +62,15 @@ std::optional<std::string> SiteOf(const GURL& url, bool scan_generic);
 
 // Parses what the injected script returned. Pure, for tests: bounded sizes,
 // strict types, every address checked with ClassifyCa().
+struct PageImage {
+  GURL url;
+  // Who posted it and when; without an address.
+  Detection post;
+};
 struct Drain {
   PageInfo page;
   std::vector<Detection> detections;
+  std::vector<PageImage> images;
 };
 std::optional<Drain> ParseDrain(const base::Value& value);
 
@@ -74,6 +81,12 @@ class CloudPageScanner : public content::WebContentsObserver {
   class Sink {
    public:
     virtual bool ScanGeneric() = 0;
+    virtual bool ReadImages() = 0;
+    // A picture of a post, to look for addresses in.
+    virtual void OnImage(content::WebContents* contents,
+                         const PageInfo& page,
+                         const Detection& post,
+                         const SkBitmap& image) = 0;
     virtual void OnDrain(content::WebContents* contents,
                          const PageInfo& page,
                          std::vector<Detection> detections) = 0;
@@ -94,6 +107,13 @@ class CloudPageScanner : public content::WebContentsObserver {
  private:
   void Tick();
   void OnDrained(base::Value result);
+  void OnImage(PageInfo page,
+               Detection post,
+               int id,
+               int status,
+               const GURL& url,
+               const std::vector<SkBitmap>& bitmaps,
+               const std::vector<gfx::Size>& sizes);
   void Inject(const std::string& site);
 
   raw_ptr<Sink> sink_;

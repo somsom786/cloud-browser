@@ -80,6 +80,7 @@ class CloudChromePageHandler : public cloud::mojom::PageHandler,
   void OpenExtensions() override;
   void OpenCa(const std::string& ca) override;
   void CopyCa(const std::string& ca) override;
+  void PreloadCa(const std::string& ca) override;
   void SetSetting(const std::string& key, bool on) override;
   void SetTerminal(const std::string& key) override;
   void SetText(const std::string& key, const std::string& value) override;

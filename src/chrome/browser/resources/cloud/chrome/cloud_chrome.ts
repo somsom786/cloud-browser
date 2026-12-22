@@ -335,7 +335,12 @@ function renderTop() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
-  text($('#shieldText'), S.blocked ? 'Blocked' : 'Protected');
+  text(
+      $('#shieldText'),
+      S.streaming                 ? 'Keys hidden' :
+          S.blocked               ? 'Blocked' :
+          S.settings.firewall     ? 'Firewall on' :
+                                    'Firewall off');
   let n = document.querySelector<HTMLElement>('#shieldBtn .n');
   if (S.blocked) {
     if (!n) {
@@ -944,9 +949,10 @@ function renderCas() {
       $('#cas'), S.cas, (c: CaEntry) => c.ca,
       (c) => {
         const el = h(`<li class="ca enter" tabindex="0"><div class="inner">
-            <div class="r1"><span class="chain"></span><span class="sym"></span><code></code><span class="ago"></span></div>
+            <div class="r1"><span class="chain"></span><span class="sym"></span><code></code><span class="rdy" title="Loaded, opens right away"></span><span class="ago"></span></div>
             <div class="r2"><span class="trk">TRACKED</span><span class="src"></span></div>
             <div class="r2 r3"><span class="px"></span></div>
+            <div class="r2 r4"><span class="chk"></span></div>
             <span class="acts"><button data-copy>Copy</button><button class="go" data-open>Open</button></span>
           </div></li>`);
         el.addEventListener('click', (e) => {
@@ -957,6 +963,11 @@ function renderCas() {
           }
         });
         activateOnKey(el, () => handler.openCa(c.ca));
+        let rest = 0;
+        el.addEventListener('mouseenter', () => {
+          rest = setTimeout(() => handler.preloadCa(c.ca), 90);
+        });
+        el.addEventListener('mouseleave', () => clearTimeout(rest));
         return el;
       },
       (el, c) => {
@@ -976,6 +987,11 @@ function renderCas() {
                        .join(' · ');
         text(q(el, '.px'), px);
         q(el, '.r3').style.display = px ? '' : 'none';
+        q(el, '.rdy').style.display = c.warm ? '' : 'none';
+        const chk = q(el, '.chk');
+        text(chk, c.check);
+        chk.className = 'chk ' + c.checkLevel;
+        q(el, '.r4').style.display = c.check ? '' : 'none';
       });
 }
 
@@ -989,6 +1005,14 @@ function settingOn(key: string) {
       return S.settings.autoOpen;
     case 'scanGeneric':
       return S.settings.scanGeneric;
+    case 'firewall':
+      return S.settings.firewall;
+    case 'streamer':
+      return S.settings.streamer;
+    case 'readImages':
+      return S.settings.readImages;
+    case 'coinChecks':
+      return S.settings.coinChecks;
     default:
       return false;
   }
@@ -1026,7 +1050,9 @@ function renderSettings() {
   setField('#trackerList', S.settings.trackerList);
   text(
       $('#footText'),
-      S.blocked ? `Firewall on · ${S.blocked} blocked` : 'Firewall on');
+      !S.settings.firewall ? 'Firewall off' :
+          S.blocked        ? `Firewall on · ${S.blocked} blocked` :
+                             'Firewall on');
 }
 
 const PANE_ACTIONS: Record<string, PaneAction> = {

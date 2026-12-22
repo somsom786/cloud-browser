@@ -33,6 +33,14 @@ inline constexpr char kScanGeneric[] = "cloud.scan_generic";
 // Space-separated sources auto-copy and auto-open accept: site keys (x.com,
 // telegram, discord, web) and "@handle"s. Empty means any source.
 inline constexpr char kAutoSources[] = "cloud.auto_sources";
+// Block sites on the scam list (cloud_scam_list.h).
+inline constexpr char kFirewall[] = "cloud.firewall";
+// Hide private keys and recovery phrases on every page (cloud_streamer.h).
+inline constexpr char kStreamer[] = "cloud.streamer";
+// Look for addresses in pictures (cloud_image_reader.h).
+inline constexpr char kReadImages[] = "cloud.read_images";
+// Check the coins in the Radar (cloud_coin_check.h).
+inline constexpr char kCoinChecks[] = "cloud.coin_checks";
 // Seconds between two automatic copies, and between two automatic opens.
 inline constexpr char kCooldown[] = "cloud.cooldown_s";
 // X handles the tracker follows (list of strings, no "@").

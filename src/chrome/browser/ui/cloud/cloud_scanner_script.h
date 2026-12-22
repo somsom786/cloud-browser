@@ -18,8 +18,9 @@ namespace cloud {
 std::u16string ScannerScript(std::string_view site);
 
 // The expression the browser runs to take the queued findings:
-// "window.__cloudDrain ? window.__cloudDrain() : null".
-std::u16string DrainExpression();
+// "window.__cloudDrain ? window.__cloudDrain(false) : null". With `images`,
+// the pictures of new posts come along.
+std::u16string DrainExpression(bool images);
 
 }  // namespace cloud
 

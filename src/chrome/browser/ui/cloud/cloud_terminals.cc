@@ -17,6 +17,7 @@ namespace {
 constexpr TerminalSpec kTerminals[] = {
     {"axiom", "Axiom", "axiom.trade"},
     {"gmgn", "GMGN", "gmgn.ai"},
+    {"terminal", "Terminal", "trade.padre.gg"},
     {"photon", "Photon", "photon-sol.tinyastro.io"},
     {"bullx", "BullX", "neo.bullx.io"},
     {"dexscreener", "DEX Screener", "dexscreener.com"},
@@ -26,6 +27,7 @@ constexpr TerminalSpec kTerminals[] = {
 // and transaction pages): scanning them would flood the Radar.
 constexpr std::string_view kAddressHeavyHosts[] = {
     "axiom.trade",      "gmgn.ai",         "photon-sol.tinyastro.io",
+    "padre.gg",
     "neo.bullx.io",     "bullx.io",        "dexscreener.com",
     "pump.fun",         "birdeye.so",      "solscan.io",
     "solana.fm",        "explorer.solana.com", "etherscan.io",
@@ -73,6 +75,11 @@ GURL TerminalUrl(std::string_view terminal, const TokenInfo& token) {
                                 "?chain=",
                                 token.net == Net::kBsc ? "bnb" : "base"}));
     }
+  }
+  if (key == "terminal" && sol) {
+    // Terminal by Pump.fun, formerly Padre. Other chains go to DEX Screener.
+    return GURL(base::StrCat(
+        {"https://trade.padre.gg/trade/solana/", token.address}));
   }
   if (key == "photon" && sol && !token.pair.empty()) {
     // Photon only trades Solana and keys its pages by pair.

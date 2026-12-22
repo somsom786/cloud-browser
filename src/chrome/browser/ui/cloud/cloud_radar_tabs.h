@@ -8,6 +8,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -24,11 +25,12 @@ namespace cloud {
 class CloudPageScanner;
 class CloudService;
 
-// Gives every tab of a window a page scanner that reports to the profile's
-// CloudService. Not for private windows: Radar history is persisted.
+// Gives every tab of a window streamer mode and, with `scan`, a page scanner
+// that reports to the profile's CloudService. Private windows are not
+// scanned: Radar history is persisted.
 class RadarTabs : public TabStripModelObserver {
  public:
-  RadarTabs(BrowserWindowInterface* browser, CloudService* service);
+  RadarTabs(BrowserWindowInterface* browser, CloudService* service, bool scan);
   RadarTabs(const RadarTabs&) = delete;
   RadarTabs& operator=(const RadarTabs&) = delete;
   ~RadarTabs() override;
@@ -43,6 +45,8 @@ class RadarTabs : public TabStripModelObserver {
   void Remove(content::WebContents* contents);
 
   raw_ptr<CloudService> service_;
+  const bool scan_;
+  std::set<content::WebContents*> covered_;
   std::map<content::WebContents*, std::unique_ptr<CloudPageScanner>> scanners_;
 };
 
